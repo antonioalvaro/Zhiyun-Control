@@ -1,0 +1,3 @@
+<!-- Paste inside <dict> in macos/Runner/DebugProfile.entitlements and macos/Runner/Release.entitlements -->
+<key>com.apple.security.device.bluetooth</key>
+<true/>

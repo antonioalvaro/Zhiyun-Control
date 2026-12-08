@@ -1,0 +1,238 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag name to publish release under (when run manually)'
+        required: false
+        default: 'v1.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analyzer
+        run: flutter analyze
+
+      - name: Run unit tests
+        run: flutter test
+
+  build-android:
+    name: Build Android APK
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bootstrap Android runner
+        run: flutter create . --platforms=android --project-name weebill_joycon
+
+      - name: Apply Android BLE permissions
+        run: python3 scripts/apply_platform_config.py android
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Stage APK artifact
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/weebill-joycon-android.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: weebill-joycon-android-apk
+          path: dist/weebill-joycon-android.apk
+          if-no-files-found: error
+
+  build-linux:
+    name: Build Linux x64
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux desktop & BlueZ build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libblkid-dev \
+            libdbus-1-dev libudev-dev libbluetooth-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bootstrap Linux runner
+        run: flutter create . --platforms=linux --project-name weebill_joycon
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Linux release
+        run: flutter build linux --release
+
+      - name: Package Linux bundle
+        run: |
+          mkdir -p dist
+          tar -czf dist/weebill-joycon-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+
+      - name: Upload Linux archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: weebill-joycon-linux-x64
+          path: dist/weebill-joycon-linux-x64.tar.gz
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows x64
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bootstrap Windows runner
+        run: flutter create . --platforms=windows --project-name weebill_joycon
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package Windows bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "dist/weebill-joycon-windows-x64.zip" -Force
+
+      - name: Upload Windows archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: weebill-joycon-windows-x64
+          path: dist/weebill-joycon-windows-x64.zip
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS app
+    needs: verify
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bootstrap macOS runner
+        run: flutter create . --platforms=macos --project-name weebill_joycon
+
+      - name: Apply macOS BLE permissions and entitlements
+        run: python3 scripts/apply_platform_config.py macos
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build macOS release
+        run: flutter build macos --release
+
+      - name: Package macOS app bundle
+        run: |
+          mkdir -p dist
+          APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 2 -name '*.app' -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "Could not find built .app bundle" >&2
+            exit 1
+          fi
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" dist/weebill-joycon-macos.zip
+
+      - name: Upload macOS archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: weebill-joycon-macos
+          path: dist/weebill-joycon-macos.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [verify, build-android, build-linux, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          name: Weebill-S Joy-Con ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            Cross-platform builds for **Weebill-S Joy-Con** (Flutter).
+
+            ### Included Artifacts
+            - `weebill-joycon-android.apk` — Android release APK
+            - `weebill-joycon-macos.zip` — macOS `.app` bundle (unsigned; right-click → Open if Gatekeeper prompts)
+            - `weebill-joycon-windows-x64.zip` — Windows x64 portable bundle
+            - `weebill-joycon-linux-x64.tar.gz` — Linux x64 portable bundle
+            - `SHA256SUMS.txt` — SHA-256 checksums
+
+            > **Disclaimer:** Unofficial community project not affiliated with Zhiyun or Nintendo. Uses a reverse-engineered BLE protocol and directly drives gimbal motors — test in Virtual Simulator Mode (`WEEBILL S_DEMO`) or without a camera mounted first. Provided AS IS under the MIT License; use at your own risk.
+          files: |
+            dist/weebill-joycon-android.apk
+            dist/weebill-joycon-macos.zip
+            dist/weebill-joycon-windows-x64.zip
+            dist/weebill-joycon-linux-x64.tar.gz
+            dist/SHA256SUMS.txt

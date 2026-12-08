@@ -1,0 +1,7 @@
+<!-- Paste inside the root <dict> in ios/Runner/Info.plist and macos/Runner/Info.plist -->
+<key>NSBluetoothAlwaysUsageDescription</key>
+<string>Weebill-S Joy-Con uses Bluetooth Low Energy to connect to and control your Zhiyun Weebill-S gimbal.</string>
+
+<!-- Required for older iOS targets (< iOS 13) if applicable -->
+<key>NSBluetoothPeripheralUsageDescription</key>
+<string>Weebill-S Joy-Con uses Bluetooth to communicate with your Zhiyun Weebill-S gimbal.</string>
