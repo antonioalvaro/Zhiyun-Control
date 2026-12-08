@@ -4,6 +4,10 @@ analyzer:
   language:
     strict-casts: true
     strict-raw-types: true
+  errors:
+    # Keep package:flutter/material.dart compatible across Flutter 3.35-3.46 and 3.47+
+    # (where Material was decoupled into package:material_ui).
+    deprecated_member_use: ignore
 
 linter:
   rules:

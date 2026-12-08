@@ -105,7 +105,24 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK
-        run: flutter build apk --release
+        shell: bash
+        run: |
+          set +e
+          flutter build apk --release > build.log 2>&1
+          status=$?
+          cat build.log
+          if [ "$status" -ne 0 ]; then
+            python3 -c "
+          import pathlib, re
+          lines = [l.strip() for l in pathlib.Path('build.log').read_text(encoding='utf-8', errors='replace').splitlines() if l.strip()]
+          errs = [l for l in lines if re.search(r'(error|FAILURE|Exception|fatal)', l, re.IGNORECASE)][:10]
+          if not errs:
+              errs = lines[-10:]
+          for l in errs:
+              print(f'::error title=Android build::{l[:400]}')
+          "
+          fi
+          exit "$status"
 
       - name: Stage APK artifact
         run: |
@@ -146,7 +163,24 @@ jobs:
         run: flutter pub get
 
       - name: Build Linux release
-        run: flutter build linux --release
+        shell: bash
+        run: |
+          set +e
+          flutter build linux --release > build.log 2>&1
+          status=$?
+          cat build.log
+          if [ "$status" -ne 0 ]; then
+            python3 -c "
+          import pathlib, re
+          lines = [l.strip() for l in pathlib.Path('build.log').read_text(encoding='utf-8', errors='replace').splitlines() if l.strip()]
+          errs = [l for l in lines if re.search(r'(error|FAILURE|Exception|fatal)', l, re.IGNORECASE)][:10]
+          if not errs:
+              errs = lines[-10:]
+          for l in errs:
+              print(f'::error title=Linux build::{l[:400]}')
+          "
+          fi
+          exit "$status"
 
       - name: Package Linux bundle
         run: |
@@ -179,7 +213,25 @@ jobs:
         run: flutter pub get
 
       - name: Build Windows release
-        run: flutter build windows --release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          flutter build windows --release > build.log 2>&1
+          $status = $LASTEXITCODE
+          Get-Content build.log | ForEach-Object { $_.ToString() }
+          if ($status -ne 0) {
+            $lines = @(Get-Content build.log | ForEach-Object { $_.ToString().Trim() } | Where-Object { $_ -ne '' })
+            $errs = @($lines | Where-Object { $_ -match 'error|FAILURE|Exception|fatal' } | Select-Object -First 10)
+            if ($errs.Count -eq 0) {
+              $errs = @($lines | Select-Object -Last 10)
+            }
+            foreach ($line in $errs) {
+              $safe = $line -replace '[\r\n]+', ' '
+              if ($safe.Length -gt 400) { $safe = $safe.Substring(0, 400) }
+              Write-Output "::error title=Windows build::$safe"
+            }
+          }
+          exit $status
 
       - name: Package Windows bundle
         shell: pwsh
@@ -216,7 +268,24 @@ jobs:
         run: flutter pub get
 
       - name: Build macOS release
-        run: flutter build macos --release
+        shell: bash
+        run: |
+          set +e
+          flutter build macos --release > build.log 2>&1
+          status=$?
+          cat build.log
+          if [ "$status" -ne 0 ]; then
+            python3 -c "
+          import pathlib, re
+          lines = [l.strip() for l in pathlib.Path('build.log').read_text(encoding='utf-8', errors='replace').splitlines() if l.strip()]
+          errs = [l for l in lines if re.search(r'(error|FAILURE|Exception|fatal)', l, re.IGNORECASE)][:10]
+          if not errs:
+              errs = lines[-10:]
+          for l in errs:
+              print(f'::error title=macOS build::{l[:400]}')
+          "
+          fi
+          exit "$status"
 
       - name: Package macOS app bundle
         run: |
