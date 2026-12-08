@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gamepads/gamepads.dart';
 import 'package:weebill_joycon/controller/joycon_mapper.dart';
@@ -140,8 +142,13 @@ void main() {
       final out = processor.computeOutput();
       expect(out.isRollModifierActive, isTrue);
       expect(out.pan, 0.0);
-      expect(out.roll, closeTo(0.70, 0.001));
-      expect(out.tilt, greaterThan(0.0));
+      expect(out.roll, closeTo(0.70 / math.sqrt(1.25), 0.001));
+      expect(out.tilt, closeTo(0.35 / math.sqrt(1.25), 0.001));
+
+      processor.handleNormalizedEvent(_normAxis(GamepadAxis.leftStickY, 0.0));
+      final pureXOut = processor.computeOutput();
+      expect(pureXOut.pan, 0.0);
+      expect(pureXOut.roll, closeTo(0.70, 0.001));
     });
 
     test('supports direct Roll CCW and CW button holds', () {
