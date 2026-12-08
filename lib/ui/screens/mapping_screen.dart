@@ -273,11 +273,11 @@ class _RemappingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            const Row(
               children: [
-                const Icon(Icons.gamepad, color: StudioColors.cyan),
-                const SizedBox(width: 8),
-                const Expanded(
+                Icon(Icons.gamepad, color: StudioColors.cyan),
+                SizedBox(width: 8),
+                Expanded(
                   child: Text(
                     'JOY-CON BUTTON REMAPPING',
                     style: TextStyle(

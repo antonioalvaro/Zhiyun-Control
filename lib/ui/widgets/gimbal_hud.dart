@@ -90,7 +90,7 @@ class _GimbalHudState extends State<GimbalHud> {
                 ),
                 const Spacer(),
                 if (out.isRollModifierActive)
-                  _HudBadge(
+                  const _HudBadge(
                     label: 'ROLL MOD',
                     color: StudioColors.cyan,
                   ),

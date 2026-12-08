@@ -31,10 +31,52 @@ jobs:
         run: flutter pub get
 
       - name: Run static analyzer
-        run: flutter analyze
+        shell: bash
+        run: |
+          set +e
+          flutter analyze > analyze.log 2>&1
+          status=$?
+          cat analyze.log
+          if [ "$status" -ne 0 ]; then
+            python3 -c "
+          import pathlib, re
+          lines = pathlib.Path('analyze.log').read_text(encoding='utf-8', errors='replace').splitlines()
+          pat = re.compile(r'^\s*(error|warning|info)\s+[•-]\s+(.*?)\s+[•-]\s+([^:\s]+):(\d+):(\d+)\s+[•-]\s+(\S+)\s*$', re.IGNORECASE)
+          emitted = 0
+          for line in lines:
+              m = pat.match(line)
+              if m:
+                  sev, msg, file_path, ln, col, code = m.groups()
+                  print(f'::error file={file_path},line={ln},col={col},title={sev} {code}::{msg}')
+                  emitted += 1
+                  if emitted >= 10:
+                      break
+          if emitted == 0:
+              summary = ' | '.join(l.strip() for l in lines if l.strip())[:800] or 'flutter analyze failed'
+              print(f'::error title=flutter analyze::{summary}')
+          "
+          fi
+          exit "$status"
 
       - name: Run unit tests
-        run: flutter test
+        shell: bash
+        run: |
+          set +e
+          flutter test > test.log 2>&1
+          status=$?
+          cat test.log
+          if [ "$status" -ne 0 ]; then
+            python3 -c "
+          import pathlib
+          lines = [l.strip() for l in pathlib.Path('test.log').read_text(encoding='utf-8', errors='replace').splitlines() if l.strip()]
+          fails = [l for l in lines if '[E]' in l or 'Expected:' in l or 'Actual:' in l or 'FAILED' in l or 'Error:' in l][:10]
+          if not fails:
+              fails = lines[-10:]
+          for l in fails:
+              print(f'::error title=flutter test::{l[:400]}')
+          "
+          fi
+          exit "$status"
 
   build-android:
     name: Build Android APK

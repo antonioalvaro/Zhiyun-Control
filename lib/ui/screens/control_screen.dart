@@ -297,11 +297,11 @@ class _SpeedTierCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            const Row(
               children: [
-                const Icon(Icons.speed, color: StudioColors.amber, size: 17),
-                const SizedBox(width: 8),
-                const Text(
+                Icon(Icons.speed, color: StudioColors.amber, size: 17),
+                SizedBox(width: 8),
+                Text(
                   'SPEED TIER & ORIENTATION',
                   style: TextStyle(
                     fontSize: 12,
